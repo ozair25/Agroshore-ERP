@@ -1,0 +1,6 @@
+{
+  "name": "Agroshore ERP",
+  "description": "Multi-depot agricultural commodity ERP system with unified Admin, Depot, and Sales panels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
