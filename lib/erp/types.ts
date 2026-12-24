@@ -16,9 +16,11 @@ export type ExpenseDepartment = 'ADMIN' | 'DEPOT' | 'SALES';
 export type StockMovementType =
   | 'OPENING'
   | 'PURCHASE'
+  | 'SALE'
   | 'DISPATCH'
   | 'TRANSFER_IN'
-  | 'TRANSFER_OUT';
+  | 'TRANSFER_OUT'
+  | 'OTHER_OUTFLOW';
 
 export type ExpenseCategory =
   | 'Transportation'
@@ -45,11 +47,16 @@ export interface UserPermissions {
   allowRecordPayment?: boolean;
 }
 
+/**
+ * Business user profile record (maps 1:1 to `public.user_profiles` in Phase 2).
+ * Passwords are NEVER stored on ERPUser — demo login credentials live in
+ * `lib/erp/auth/demoAuth.ts`, and production credentials will be managed by Supabase Auth.
+ */
 export interface ERPUser {
   id: string;
+  authUserId?: string | null; // Future link to Supabase auth.users(id)
   name: string;
   email: string;
-  password: string; // Demo only — replace with Supabase Auth in Phase 2
   role: UserRole;
   assignedDepotId?: string | null;
   active: boolean;

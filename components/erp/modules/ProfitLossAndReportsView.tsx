@@ -612,9 +612,12 @@ export function ReportsView({
           'Opening MT': r.openingMT,
           'Purchased MT': r.purchasedMT,
           'Transfer In': r.transferInMT,
+          'Sales MT': r.salesMT,
           'Dispatched MT': r.dispatchedMT,
+          'Transfer Out': r.transferOutMT,
+          'Other Outflow MT': r.otherOutflowMT,
           'Available MT': r.availableMT,
-          'Avg Cost/MT': r.avgCostPerMT,
+          'Unit Cost/MT': r.avgCostPerMT,
           'Stock Value': r.stockValue,
           Status: r.status,
         }));

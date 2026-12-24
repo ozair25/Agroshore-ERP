@@ -1,5 +1,15 @@
+import {
+  ACTIVE_COSTING_METHOD,
+  calculateInventoryCost,
+  type InventoryCostingMethod,
+} from './costing';
 import { isDateInRange } from './format';
 import type { DashboardFilters, ERPState } from './types';
+
+function roundMT(val: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.round(val * 1000) / 1000;
+}
 
 export interface InventoryRow {
   depotId: string;
@@ -13,9 +23,16 @@ export interface InventoryRow {
   openingMT: number;
   purchasedMT: number;
   transferInMT: number;
+  salesMT: number;
   dispatchedMT: number;
   transferOutMT: number;
+  otherOutflowMT: number;
+  /** Exact signed closing balance from formula (before clamping). */
+  closingMT: number;
+  /** Non-negative sellable/available stock balance. */
   availableMT: number;
+  hasNegativeDiscrepancy: boolean;
+  costingMethod: InventoryCostingMethod;
   avgCostPerMT: number;
   stockValue: number;
   status: 'HEALTHY' | 'LOW_STOCK' | 'OUT_OF_STOCK';
@@ -24,7 +41,8 @@ export interface InventoryRow {
 export function computeInventory(
   state: ERPState,
   depotId?: string,
-  commodityId?: string
+  commodityId?: string,
+  costingMethod: InventoryCostingMethod = ACTIVE_COSTING_METHOD
 ): InventoryRow[] {
   const depots =
     depotId && depotId !== 'ALL'
@@ -55,9 +73,14 @@ export function computeInventory(
           openingMT: 0,
           purchasedMT: 0,
           transferInMT: 0,
+          salesMT: 0,
           dispatchedMT: 0,
           transferOutMT: 0,
+          otherOutflowMT: 0,
+          closingMT: 0,
           availableMT: 0,
+          hasNegativeDiscrepancy: false,
+          costingMethod,
           avgCostPerMT: 0,
           stockValue: 0,
           status: 'OUT_OF_STOCK',
@@ -68,40 +91,54 @@ export function computeInventory(
       let openingMT = 0;
       let purchasedMT = 0;
       let transferInMT = 0;
+      let salesMT = 0;
       let dispatchedMT = 0;
       let transferOutMT = 0;
-      let totalInValue = 0;
-      let totalInQty = 0;
+      let otherOutflowMT = 0;
 
       for (const m of movements) {
         if (m.type === 'OPENING') {
           openingMT += m.quantityInMT;
-          totalInQty += m.quantityInMT;
-          totalInValue += m.totalValue;
         } else if (m.type === 'PURCHASE') {
           purchasedMT += m.quantityInMT;
-          totalInQty += m.quantityInMT;
-          totalInValue += m.totalValue;
         } else if (m.type === 'TRANSFER_IN') {
           transferInMT += m.quantityInMT;
-          totalInQty += m.quantityInMT;
-          totalInValue += m.totalValue;
+        } else if (m.type === 'SALE') {
+          salesMT += m.quantityOutMT;
         } else if (m.type === 'DISPATCH') {
           dispatchedMT += m.quantityOutMT;
         } else if (m.type === 'TRANSFER_OUT') {
           transferOutMT += m.quantityOutMT;
+        } else if (m.type === 'OTHER_OUTFLOW') {
+          otherOutflowMT += m.quantityOutMT;
         }
       }
 
-      const availableMT = Math.max(
-        0,
-        Math.round(
-          (openingMT + purchasedMT + transferInMT - dispatchedMT - transferOutMT) *
-            100
-        ) / 100
+      openingMT = roundMT(openingMT);
+      purchasedMT = roundMT(purchasedMT);
+      transferInMT = roundMT(transferInMT);
+      salesMT = roundMT(salesMT);
+      dispatchedMT = roundMT(dispatchedMT);
+      transferOutMT = roundMT(transferOutMT);
+      otherOutflowMT = roundMT(otherOutflowMT);
+
+      // Required formula:
+      // Closing Stock = Opening Stock + Purchases + Transfers In - Sales - Dispatches - Transfers Out - Other Stock Outflows
+      const closingMT = roundMT(
+        openingMT +
+          purchasedMT +
+          transferInMT -
+          salesMT -
+          dispatchedMT -
+          transferOutMT -
+          otherOutflowMT
       );
-      const avgCostPerMT = totalInQty > 0 ? Math.round(totalInValue / totalInQty) : 0;
-      const stockValue = Math.round(availableMT * avgCostPerMT);
+      const hasNegativeDiscrepancy = closingMT < 0;
+      const availableMT = Math.max(0, closingMT);
+
+      const cost = calculateInventoryCost(movements, availableMT, costingMethod);
+      const avgCostPerMT = cost.unitCostPerMT;
+      const stockValue = cost.stockValue;
 
       let status: InventoryRow['status'] = 'HEALTHY';
       if (availableMT <= 0) status = 'OUT_OF_STOCK';
@@ -119,9 +156,14 @@ export function computeInventory(
         openingMT,
         purchasedMT,
         transferInMT,
+        salesMT,
         dispatchedMT,
         transferOutMT,
+        otherOutflowMT,
+        closingMT,
         availableMT,
+        hasNegativeDiscrepancy,
+        costingMethod: cost.method,
         avgCostPerMT,
         stockValue,
         status,
@@ -141,6 +183,10 @@ export function getAvailableStockMT(
   return row ? row.availableMT : 0;
 }
 
+/**
+ * Compatibility wrapper delegating to the isolated costing module (`lib/erp/costing.ts`).
+ * Provisional until client formally approves FIFO vs. Weighted Average Cost.
+ */
 export function getWeightedAvgCost(
   state: ERPState,
   depotId: string,
@@ -218,8 +264,9 @@ export function computeDepotFinancials(
     expensesPaid;
 
   const invRows = computeInventory(state, depotId);
-  const availableStockMT =
-    Math.round(invRows.reduce((sum, r) => sum + r.availableMT, 0) * 100) / 100;
+  const availableStockMT = roundMT(
+    invRows.reduce((sum, r) => sum + r.availableMT, 0)
+  );
   const stockValue = invRows.reduce((sum, r) => sum + r.stockValue, 0);
 
   const dispatches = state.dispatches.filter(
@@ -306,8 +353,9 @@ export function computeKPIs(
   const totalPurchaseValue = summaries.reduce((s, r) => s + r.purchaseValue, 0);
   const totalSalesRevenue = summaries.reduce((s, r) => s + r.salesRevenue, 0);
   const totalCOGS = summaries.reduce((s, r) => s + r.cogs, 0);
-  const totalAvailableStockMT =
-    Math.round(summaries.reduce((s, r) => s + r.availableStockMT, 0) * 100) / 100;
+  const totalAvailableStockMT = roundMT(
+    summaries.reduce((s, r) => s + r.availableStockMT, 0)
+  );
   const totalStockValue = summaries.reduce((s, r) => s + r.stockValue, 0);
   const depotOpEx = summaries.reduce((s, r) => s + r.operationalExpenses, 0);
   const transportationExpenses = summaries.reduce(

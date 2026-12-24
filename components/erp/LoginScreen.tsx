@@ -8,6 +8,7 @@ import {
   TrendingUp,
   ArrowRight,
   AlertCircle,
+  FlaskConical,
 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
 import { ToastStack } from './ui';
@@ -15,13 +16,14 @@ import { ToastStack } from './ui';
 export default function LoginScreen() {
   const {
     state,
+    isDemoMode,
     loginWithCredentials,
     loginAsUser,
     toasts,
     dismissToast,
   } = useERP();
-  const [email, setEmail] = useState('admin@agroshore.in');
-  const [password, setPassword] = useState('demo');
+  const [email, setEmail] = useState(isDemoMode ? 'admin@agroshore.in' : '');
+  const [password, setPassword] = useState(isDemoMode ? 'demo' : '');
   const [error, setError] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -56,7 +58,9 @@ export default function LoginScreen() {
 
           <div className="mt-14 lg:mt-20">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-emerald-400">
-              Interactive Working Demo · {state.depots.filter((d) => d.active).length} Depots Connected
+              {isDemoMode
+                ? `Demo Mode · ${state.depots.filter((d) => d.active).length} Sample Depots Connected`
+                : 'Production Mode · Clean Environment'}
             </p>
             <h1 className="mt-3 text-3xl lg:text-[40px] font-bold leading-[1.15] tracking-tight text-balance">
               Unified Operations Across Admin, Depots &amp; Sales.
@@ -87,8 +91,9 @@ export default function LoginScreen() {
             </div>
           </div>
           <p className="mt-6 text-[11px] text-slate-400 leading-relaxed">
-            Prototype phase using realistic INR sample data in browser state,
-            structured for future Supabase PostgreSQL &amp; Auth integration.
+            {isDemoMode
+              ? 'Demo Mode uses isolated fictional INR sample data in browser storage and cannot mix with production records.'
+              : 'Production Mode starts with zero sample records. Connect your centralized database and authentication before onboarding users.'}
           </p>
         </div>
       </div>
@@ -96,11 +101,22 @@ export default function LoginScreen() {
       {/* Right light login & quick demo selector */}
       <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-10 lg:p-16">
         <div className="w-full max-w-md">
+          {isDemoMode && (
+            <div className="mb-4 flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium">
+              <FlaskConical className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong className="font-bold uppercase tracking-wide">Demo Mode:</strong>{' '}
+                Fictional sample data only. Changes stay isolated to demo storage.
+              </span>
+            </div>
+          )}
           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
             Sign in to your panel
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Enter credentials or select a demo account below.
+            {isDemoMode
+              ? 'Enter demo credentials or select a sample account below.'
+              : 'Sign in with your assigned Agroshore account.'}
           </p>
 
           <form
@@ -151,12 +167,13 @@ export default function LoginScreen() {
             </button>
           </form>
 
-          {/* Quick Demo Access */}
-          <div className="mt-6">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">
-              Quick Demo Access (Click to Sign In)
-            </p>
-            <div className="space-y-2">
+          {/* Quick Demo Access (Demo Mode only) */}
+          {isDemoMode ? (
+            <div className="mt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                Quick Demo Access (Click to Sign In)
+              </p>
+              <div className="space-y-2">
               {adminUser && (
                 <button
                   type="button"
@@ -245,6 +262,15 @@ export default function LoginScreen() {
               </div>
             )}
           </div>
+          ) : (
+            <div className="mt-6 p-4 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+              <p className="font-semibold text-slate-800">Production Environment Ready</p>
+              <p className="mt-1">
+                No sample users or fictional business records are loaded in Production Mode.
+                Connect the production database and authentication service before signing in.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

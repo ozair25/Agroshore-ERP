@@ -29,6 +29,7 @@ import {
   BookOpen,
   AlertTriangle,
   ClipboardList,
+  FlaskConical,
 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
 import { getInitials } from '@/lib/erp/format';
@@ -103,6 +104,7 @@ export default function AppShell({
   const {
     state,
     currentUser,
+    isDemoMode,
     logout,
     loginAsUser,
     resetDemoData,
@@ -240,45 +242,64 @@ export default function AppShell({
             <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
               {panelLabel}
             </span>
-            <span className="hidden md:inline text-xs text-slate-400 truncate">
-              Sample Data · Local State (Supabase-Ready Architecture)
-            </span>
+            {isDemoMode ? (
+              <span
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-300 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0"
+                title="Running with isolated sample records. Demo changes never affect production data."
+              >
+                <FlaskConical className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                Demo Mode
+              </span>
+            ) : (
+              <span className="hidden sm:inline-flex items-center text-[11px] font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md whitespace-nowrap shrink-0">
+                Production Environment
+              </span>
+            )}
+            {isDemoMode && (
+              <span className="hidden xl:inline text-xs text-slate-400 truncate">
+                Isolated sample data · Reset only affects demo records
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Quick Role Switcher for demo testing across all 3 panels */}
-            <select
-              aria-label="Switch demo account"
-              value={currentUser.id}
-              onChange={(e) => {
-                loginAsUser(e.target.value);
-                onSelectTab('dashboard');
-              }}
-              className="hidden sm:block h-8 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer max-w-[200px]"
-            >
-              {state.users
-                .filter((u) => u.active)
-                .map((u) => {
-                  const d = state.depots.find((x) => x.id === u.assignedDepotId);
-                  return (
-                    <option key={u.id} value={u.id}>
-                      {u.role === 'DEPOT' && d
-                        ? `${d.city} Depot (${u.name.split(' ')[0]})`
-                        : `${u.role}: ${u.name}`}
-                    </option>
-                  );
-                })}
-            </select>
+            {/* Quick Role Switcher (Demo Mode only) */}
+            {isDemoMode && (
+              <select
+                aria-label="Switch demo account"
+                value={currentUser.id}
+                onChange={(e) => {
+                  loginAsUser(e.target.value);
+                  onSelectTab('dashboard');
+                }}
+                className="hidden sm:block h-8 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer max-w-[200px]"
+              >
+                {state.users
+                  .filter((u) => u.active)
+                  .map((u) => {
+                    const d = state.depots.find((x) => x.id === u.assignedDepotId);
+                    return (
+                      <option key={u.id} value={u.id}>
+                        {u.role === 'DEPOT' && d
+                          ? `${d.city} Depot (${u.name.split(' ')[0]})`
+                          : `${u.role}: ${u.name}`}
+                      </option>
+                    );
+                  })}
+              </select>
+            )}
 
-            <button
-              type="button"
-              onClick={resetDemoData}
-              title="Reset sample data to initial baseline"
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Reset Demo</span>
-            </button>
+            {isDemoMode && (
+              <button
+                type="button"
+                onClick={resetDemoData}
+                title="Reset Demo Mode sample data (does not affect production records)"
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-amber-200 bg-amber-50/70 text-xs font-medium text-amber-800 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Reset Demo</span>
+              </button>
+            )}
 
             <button
               type="button"

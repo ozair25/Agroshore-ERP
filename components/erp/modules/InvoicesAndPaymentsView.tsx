@@ -14,6 +14,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
+import { canGenerateInvoice, canRecordPayment } from '@/lib/erp/permissions';
 import { formatDateIN, formatINR, getTodayISO } from '@/lib/erp/format';
 import { exportRowsToExcel } from '@/lib/erp/export-utils';
 import type { Invoice, PaymentMethod } from '@/lib/erp/types';
@@ -374,12 +375,8 @@ export function InvoicesView() {
   const [payInv, setPayInv] = useState<Invoice | null>(null);
   const [error, setError] = useState('');
 
-  const canGenerate =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowGenerateInvoice);
-  const canPay =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowRecordPayment);
+  const canGenerate = canGenerateInvoice(currentUser);
+  const canPay = canRecordPayment(currentUser);
 
   const unbilledOrders = useMemo(
     () =>
@@ -773,9 +770,7 @@ export function PaymentsView() {
   const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState('');
 
-  const canPay =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowRecordPayment);
+  const canPay = canRecordPayment(currentUser);
 
   const openInvoices = useMemo(
     () => state.invoices.filter((i) => i.outstandingAmount > 0),

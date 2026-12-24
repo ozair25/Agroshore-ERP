@@ -11,6 +11,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
+import { canRecordPurchase } from '@/lib/erp/permissions';
 import { formatDateIN, formatINR, getTodayISO } from '@/lib/erp/format';
 import type { MeasurementUnit, PaymentMethod, Purchase } from '@/lib/erp/types';
 import { exportRowsToExcel } from '@/lib/erp/export-utils';
@@ -39,9 +40,7 @@ export default function PurchasesView({
   const [payAmount, setPayAmount] = useState(0);
   const [payMethod, setPayMethod] = useState<PaymentMethod>('RTGS');
 
-  const canRecord =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowPurchaseEntry);
+  const canRecord = canRecordPurchase(currentUser, restrictedDepotId);
 
   const activeDepots = state.depots.filter((d) => d.active);
   const activeCommodities = state.commodities.filter((c) => c.active);

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search, Truck, CheckCircle2 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
+import { canCreateSalesOrder, canDispatchOrder } from '@/lib/erp/permissions';
 import { getAvailableStockMT } from '@/lib/erp/calculations';
 import { formatDateIN, formatINR, formatMT, getTodayISO } from '@/lib/erp/format';
 import type { MeasurementUnit, OrderStatus, SalesOrder } from '@/lib/erp/types';
@@ -41,9 +42,7 @@ export function SalesOrdersView() {
     remarks: '',
   });
 
-  const canCreate =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowCreateSalesOrder);
+  const canCreate = canCreateSalesOrder(currentUser);
 
   const filtered = useMemo(() => {
     return state.salesOrders.filter((o) => {
@@ -434,7 +433,8 @@ export function DispatchManagementView({
 }: {
   restrictedDepotId?: string;
 }) {
-  const { state, confirmDispatch } = useERP();
+  const { state, currentUser, confirmDispatch } = useERP();
+  const canDispatch = canDispatchOrder(currentUser, restrictedDepotId);
   const [dispatchTarget, setDispatchTarget] = useState<SalesOrder | null>(null);
   const [error, setError] = useState('');
   const [form, setForm] = useState({
@@ -522,17 +522,23 @@ export function DispatchManagementView({
                     <StatusLabel status={o.status} />
                   </td>
                   <td className="py-2.5 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError('');
-                        setDispatchTarget(o);
-                      }}
-                      className={btnPrimaryCls}
-                    >
-                      <Truck className="w-3.5 h-3.5" />
-                      Confirm Dispatch
-                    </button>
+                    {canDispatch && canDispatchOrder(currentUser, o.depotId) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError('');
+                          setDispatchTarget(o);
+                        }}
+                        className={btnPrimaryCls}
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        Confirm Dispatch
+                      </button>
+                    ) : (
+                      <span className="text-xs font-medium text-slate-400">
+                        Restricted
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

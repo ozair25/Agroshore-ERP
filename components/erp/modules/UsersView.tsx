@@ -15,7 +15,7 @@ import {
 } from '../ui';
 
 export default function UsersView() {
-  const { state, addUser, updateUserPermissions, toggleUserActive } = useERP();
+  const { state, isDemoMode, addUser, updateUserPermissions, toggleUserActive } = useERP();
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [permUser, setPermUser] = useState<ERPUser | null>(null);
@@ -40,7 +40,7 @@ export default function UsersView() {
     const res = addUser({
       name: form.name,
       email: form.email,
-      password: form.password,
+      demoPassword: isDemoMode ? form.password : undefined,
       role: form.role,
       assignedDepotId: form.role === 'DEPOT' ? form.assignedDepotId : null,
     });
@@ -238,16 +238,18 @@ export default function UsersView() {
               placeholder="rohan@agroshore.in"
             />
           </div>
-          <div>
-            <label className={labelCls}>Password (Demo)</label>
-            <input
-              type="text"
-              required
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className={inputCls}
-            />
-          </div>
+          {isDemoMode && (
+            <div>
+              <label className={labelCls}>Password (Demo Auth Only)</label>
+              <input
+                type="text"
+                required
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+          )}
           <div>
             <label className={labelCls}>Role</label>
             <select

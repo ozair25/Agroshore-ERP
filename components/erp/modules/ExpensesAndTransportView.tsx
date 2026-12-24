@@ -12,6 +12,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
+import { canManageTransportation, canRecordExpense } from '@/lib/erp/permissions';
 import { formatDateIN, formatINR, formatMT, getTodayISO } from '@/lib/erp/format';
 import { exportRowsToExcel } from '@/lib/erp/export-utils';
 import type {
@@ -64,9 +65,11 @@ export function ExpensesView({
   const [settleMethod, setSettleMethod] = useState<PaymentMethod>('Bank Transfer');
   const [error, setError] = useState('');
 
-  const canAdd =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowExpenseEntry);
+  const canAdd = canRecordExpense(
+    currentUser,
+    restrictedDepotId ? 'DEPOT' : defaultDepartment,
+    restrictedDepotId
+  );
 
   const [form, setForm] = useState({
     date: getTodayISO(),
@@ -539,9 +542,7 @@ export function TransportationView({
   const [settleAmt, setSettleAmt] = useState(0);
   const [error, setError] = useState('');
 
-  const canAdd =
-    currentUser?.role === 'ADMIN' ||
-    Boolean(currentUser?.permissions.allowTransportationEntry);
+  const canAdd = canManageTransportation(currentUser, restrictedDepotId);
 
   const [form, setForm] = useState({
     loadingDate: getTodayISO(),

@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useERP } from '@/lib/erp/store';
+import { canTransferStock } from '@/lib/erp/permissions';
 import { computeInventory } from '@/lib/erp/calculations';
 import { formatDateIN, formatINR, formatMT, getTodayISO } from '@/lib/erp/format';
 import { exportRowsToExcel } from '@/lib/erp/export-utils';
@@ -95,10 +96,7 @@ export default function InventoryView({
   const totalValue = inventoryRows.reduce((s, r) => s + r.stockValue, 0);
   const lowAlerts = inventoryRows.filter((r) => r.status !== 'HEALTHY').length;
 
-  const canTransfer =
-    !readOnly &&
-    (currentUser?.role === 'ADMIN' ||
-      Boolean(currentUser?.permissions.allowInterDepotTransfer));
+  const canTransfer = !readOnly && canTransferStock(currentUser, restrictedDepotId);
 
   const handleTransfer = (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,10 +123,13 @@ export default function InventoryView({
           'Opening (MT)': r.openingMT,
           'Purchased (MT)': r.purchasedMT,
           'Transfer In (MT)': r.transferInMT,
+          'Sales (MT)': r.salesMT,
           'Dispatched (MT)': r.dispatchedMT,
           'Transfer Out (MT)': r.transferOutMT,
-          'Available (MT)': r.availableMT,
-          'Avg Cost/MT (INR)': r.avgCostPerMT,
+          'Other Outflow (MT)': r.otherOutflowMT,
+          'Closing / Available (MT)': r.availableMT,
+          'Costing Method': r.costingMethod,
+          'Unit Cost/MT (INR)': r.avgCostPerMT,
           'Stock Value (INR)': r.stockValue,
           Status: r.status,
         }))
@@ -158,7 +159,7 @@ export default function InventoryView({
     <div className="space-y-5">
       <PageHeader
         title={title}
-        subtitle="Real-time depot inventory using weighted average landed cost. Every movement is traceable and prevents negative stock."
+        subtitle="Real-time depot inventory using provisional costing (pending client confirmation: FIFO vs. Weighted Average). Every movement is traceable and prevents negative stock."
         actions={
           <>
             <button type="button" onClick={handleExport} className={btnOutlineCls}>
@@ -193,7 +194,7 @@ export default function InventoryView({
         <KPICard
           label="Inventory Valuation"
           value={formatINR(totalValue)}
-          subtext="Weighted avg. landed cost"
+          subtext="Provisional costing (WAC/FIFO pending)"
           icon={IndianRupee}
           accent="emerald"
         />
@@ -401,7 +402,7 @@ export default function InventoryView({
         open={showTransfer}
         onClose={() => setShowTransfer(false)}
         title="Inter-Depot Stock Transfer"
-        subtitle="Moves stock at weighted average cost with paired TRANSFER_OUT and TRANSFER_IN ledger entries."
+        subtitle="Moves stock at provisional unit cost with paired TRANSFER_OUT and TRANSFER_IN ledger entries."
         size="md"
       >
         <form onSubmit={handleTransfer} className="space-y-3.5">
